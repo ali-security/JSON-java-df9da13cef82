@@ -117,4 +117,35 @@ public class Util {
             );
         }
     }
+
+    /**
+     * Runs the given body on a separate thread with a large (8 MB) stack and
+     * returns whatever it threw. The tests may be run with a small stack (for
+     * example -Xss512k), on which a parser that stops at its maximum nesting
+     * depth cannot be told apart from one that recurses until the stack runs
+     * out. Running the body on a large stack keeps that distinction.
+     * @param body the code to run
+     * @return the Throwable thrown by the body, or null if it completed normally
+     */
+    public static Throwable throwableFromLargeStack(final Runnable body) {
+        final Throwable[] thrown = new Throwable[1];
+        Thread thread = new Thread(null, new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    body.run();
+                } catch (Throwable t) {
+                    thrown[0] = t;
+                }
+            }
+        }, "large-stack-test", 8L * 1024 * 1024);
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the large-stack test thread", e);
+        }
+        return thrown[0];
+    }
 }
